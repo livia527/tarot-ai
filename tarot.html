@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI塔罗牌占卜</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            color: white;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .card {
+            background: white;
+            color: #333;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            margin: 20px 0;
+            min-height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 15px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            cursor: pointer;
+            margin: 10px 0;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #cccccc;
+            cursor: not-allowed;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔮 AI塔罗牌占卜</h1>
+        
+        <div class="card" id="cardDisplay">
+            点击抽牌
+        </div>
+        
+        <button onclick="drawCard()" id="drawBtn">
+            抽一张牌
+        </button>
+        
+        <textarea 
+            id="question" 
+            placeholder="你想问什么？（例如：我的工作运势如何）" 
+            rows="3"
+        ></textarea>
+        
+        <button onclick="getInterpretation()" id="interpretBtn" disabled>
+            获取AI解读
+        </button>
+        
+        <div class="card" id="resultDisplay">
+            解读结果将显示在这里...
+        </div>
+    </div>
+
+    <script>
+        // 塔罗牌数据（简化版）
+        const tarotCards = [
+            { name: "愚者", meaning: "新的开始、冒险、自由" },
+            { name: "魔术师", meaning: "技能、创造力、自信" },
+            { name: "女祭司", meaning: "直觉、神秘、潜意识" },
+            { name: "女皇", meaning: "丰收、母爱、创造力" },
+            { name: "皇帝", meaning: "权力、稳定、领导" }
+        ];
+        
+        let selectedCard = null;
+        let isUpright = true;
+        
+        // 阿里云百炼API配置
+        const BAILIAN_API_KEY = "sk-e186421255824c7690b57cdad892f78b"; // 替换成你的API Key
+        const BAILIAN_ENDPOINT = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
+        
+        // 抽牌函数
+        function drawCard() {
+            const cardDisplay = document.getElementById('cardDisplay');
+            const drawBtn = document.getElementById('drawBtn');
+            const interpretBtn = document.getElementById('interpretBtn');
+            
+            // 显示加载
+            drawBtn.innerHTML = '<span class="loading"></span>抽牌中...';
+            drawBtn.disabled = true;
+            
+            // 模拟抽牌过程
+            setTimeout(() => {
+                // 随机选牌
+                const randomIndex = Math.floor(Math.random() * tarotCards.length);
+                selectedCard = tarotCards[randomIndex];
+                
+                // 随机正逆位
+                isUpright = Math.random() > 0.5;
+                
+                // 显示抽到的牌
+                cardDisplay.innerHTML = `
+                    <div>
+                        <div style="font-size: 32px;">🃏</div>
+                        <div style="font-size: 28px; margin: 10px 0;">${selectedCard.name}</div>
+                        <div style="color: ${isUpright ? 'green' : 'red'};">
+                            ${isUpright ? '正位' : '逆位'}
+                        </div>
+                    </div>
+                `;
+                
+                // 恢复按钮
+                drawBtn.innerHTML = '再抽一张牌';
+                drawBtn.disabled = false;
+                interpretBtn.disabled = false;
+                
+            }, 1000);
+        }
+        
+        // 获取AI解读
+        async function getInterpretation() {
+            if (!selectedCard) {
+                alert('请先抽一张牌！');
+                return;
+            }
+            
+            const interpretBtn = document.getElementById('interpretBtn');
+            const resultDisplay = document.getElementById('resultDisplay');
+            const question = document.getElementById('question').value;
+            
+            // 显示加载
+            interpretBtn.innerHTML = '<span class="loading"></span>AI解读中...';
+            interpretBtn.disabled = true;
+            resultDisplay.innerHTML = '<span class="loading"></span> AI正在思考...';
+            
+            try {
+                // 调用阿里云百炼API
+                const response = await fetch(BAILIAN_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${BAILIAN_API_KEY}`
+                    },
+                    body: JSON.stringify({
+                        model: 'qwen-turbo',
+                        messages: [
+                            {
+                                role: 'system',
+                                content: '你是一位塔罗牌占卜师，请用简单的话解读这张牌，不超过100字。'
+                            },
+                            {
+                                role: 'user',
+                                content: `我抽到了${selectedCard.name}牌，是${isUpright ? '正位' : '逆位'}。${question ? '我的问题是：' + question : '请帮我解读这张牌。'}`
+                            }
+                        ]
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('API请求失败');
+                }
+                
+                const data = await response.json();
+                const interpretation = data.choices[0].message.content;
+                
+                resultDisplay.innerHTML = `
+                    <div style="text-align: left; font-size: 16px; line-height: 1.5;">
+                        <strong>✨ AI解读：</strong><br>
+                        ${interpretation}
+                    </div>
+                `;
+                
+            } catch (error) {
+                console.error('错误:', error);
+                resultDisplay.innerHTML = `
+                    <div style="color: #ff6b6b;">
+                        ❌ 解读失败<br>
+                        错误：${error.message}<br>
+                        可能是API Key不正确或网络问题。
+                    </div>
+                `;
+            } finally {
+                // 恢复按钮
+                interpretBtn.innerHTML = '获取AI解读';
+                interpretBtn.disabled = false;
+            }
+        }
+        
+        // 初始化
+        document.getElementById('cardDisplay').addEventListener('click', drawCard);
+    </script>
+</body>
+</html>
